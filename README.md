@@ -2,6 +2,8 @@
 
 An exploratory KDD pipeline that groups minute-level household power readings into consumption profiles. The Streamlit dashboard compares **K-means** cluster counts and visualizes the selected profiles with **PCA**.
 
+[Open the hosted electricity dashboard](https://alanjoyes-electricity.onrender.com/)
+
 ## Run it
 
 Requires Python 3.11+.
@@ -23,3 +25,5 @@ The first run downloads the [UCI Individual Household Electric Power Consumption
 - **Profile interpretation** compares cluster sizes, the original electrical measurements, and a two-dimensional PCA projection.
 
 A validation run over the first 10,000 records with three clusters produced a silhouette score of 0.357 and a Davies–Bouldin index of 0.975. These exploratory groups describe readings from one household in a contiguous time slice. The sample is chronological, so these values depend on the selected row count.
+
+In the dashboard, use **When each cluster occurs** to compare the hourly mix and download its aggregate CSV.

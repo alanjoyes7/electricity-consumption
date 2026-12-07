@@ -1,4 +1,7 @@
+import os
+
 import matplotlib.pyplot as plt
+import pandas as pd
 import streamlit as st
 
 from kdd_pipeline import run_pipeline
@@ -21,12 +24,17 @@ st.markdown(
     """
 )
 
+@st.cache_data(max_entries=2, show_spinner=False)
+def analyze(sample_size, selected_k):
+    return run_pipeline(sample_size=sample_size, selected_k=selected_k)
+
+
 st.sidebar.header("Configuration")
 
 sample_size = st.sidebar.selectbox(
     "Number of records",
     [10000, 25000, 50000],
-    index=2
+    index=0 if os.getenv("PORT") else 2
 )
 
 selected_k = st.sidebar.selectbox(
@@ -40,10 +48,7 @@ if st.sidebar.button("Run Data Mining"):
     try:
         with st.spinner("Processing dataset..."):
 
-            output = run_pipeline(
-                sample_size=sample_size,
-                selected_k=selected_k
-            )
+            output = analyze(sample_size, selected_k)
 
         st.session_state["output"] = output
 
@@ -216,6 +221,26 @@ else:
         profiles.round(3),
         use_container_width=True
     )
+
+    st.subheader("When each cluster occurs")
+    timestamps = pd.to_datetime(
+        results["Date"].astype(str) + " " + results["Time"].astype(str),
+        format="%d/%m/%Y %H:%M:%S",
+        errors="coerce",
+    )
+    observed = results.assign(Hour=timestamps.dt.hour).dropna(subset=["Hour"])
+    if not observed.empty:
+        hourly = pd.crosstab(observed["Hour"].astype(int), observed["Cluster"], normalize="index")
+        hourly.index.name = "Hour of day"
+        hourly.columns = [f"Cluster {cluster}" for cluster in hourly.columns]
+        st.bar_chart(hourly, stack=True)
+        st.caption("Each bar shows the share of retained samples at that hour. Missing hours have no retained readings.")
+        st.download_button(
+            "Download hourly cluster shares",
+            data=hourly.to_csv().encode("utf-8"),
+            file_name="hourly_cluster_shares.csv",
+            mime="text/csv",
+        )
 
     # Download final output.
     st.header("7. Export Results")
