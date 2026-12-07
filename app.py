@@ -26,7 +26,7 @@ st.markdown(
 
 @st.cache_data(max_entries=2, show_spinner=False)
 def analyze(sample_size, selected_k):
-    return run_pipeline(sample_size=sample_size, selected_k=selected_k)
+    return run_pipeline(sample_size=sample_size, selected_k=selected_k, save_outputs=False)
 
 
 st.sidebar.header("Configuration")

@@ -2,6 +2,7 @@ from pathlib import Path
 import urllib.request
 import zipfile
 import shutil
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -25,9 +26,6 @@ DATA_DIR = BASE_DIR / "data"
 OUTPUT_DIR = BASE_DIR / "outputs"
 
 DATA_PATH = DATA_DIR / "household_power_consumption.txt"
-ZIP_PATH = DATA_DIR / "household_power_consumption.zip"
-
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # =========================================================
@@ -57,9 +55,7 @@ def ensure_dataset():
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Reuse an existing non-empty dataset.
-    if DATA_PATH.exists() and DATA_PATH.stat().st_size > 0:
-        print("Using existing electricity consumption dataset.")
+    if DATA_PATH.is_file() and DATA_PATH.stat().st_size > 0:
         return DATA_PATH
 
     url = (
@@ -68,64 +64,30 @@ def ensure_dataset():
     )
 
     try:
-        print("Downloading electricity consumption dataset...")
+        request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with TemporaryDirectory(dir=DATA_DIR) as temporary:
+            archive_path = Path(temporary) / "source.zip"
+            extracted_path = Path(temporary) / DATA_PATH.name
+            with urllib.request.urlopen(request, timeout=120) as response:
+                with archive_path.open("wb") as destination:
+                    shutil.copyfileobj(response, destination)
 
-        request = urllib.request.Request(
-            url,
-            headers={"User-Agent": "Mozilla/5.0"}
-        )
-
-        with urllib.request.urlopen(request, timeout=120) as response:
-            with open(ZIP_PATH, "wb") as destination:
-                shutil.copyfileobj(response, destination)
-
-        # Validate the downloaded archive.
-        if not zipfile.is_zipfile(ZIP_PATH):
-            raise ValueError(
-                "Downloaded file is not a valid ZIP archive."
-            )
-
-        with zipfile.ZipFile(ZIP_PATH, "r") as archive:
-
-            filename = next(
-                (
-                    name for name in archive.namelist()
-                    if name.endswith(
-                        "household_power_consumption.txt"
-                    )
-                ),
-                None
-            )
-
-            if filename is None:
-                raise FileNotFoundError(
-                    "Dataset text file was not found inside the ZIP."
+            with zipfile.ZipFile(archive_path, "r") as archive:
+                filename = next(
+                    (name for name in archive.namelist() if Path(name).name == DATA_PATH.name),
+                    None,
                 )
-
-            # Extract only the required dataset.
-            with archive.open(filename) as source:
-                with open(DATA_PATH, "wb") as destination:
+                if filename is None:
+                    raise FileNotFoundError("The expected dataset is missing from the UCI archive.")
+                with archive.open(filename) as source, extracted_path.open("wb") as destination:
                     shutil.copyfileobj(source, destination)
 
-        if DATA_PATH.stat().st_size == 0:
-            DATA_PATH.unlink(missing_ok=True)
-            raise ValueError("The extracted dataset is empty.")
-
-        print("Dataset downloaded and extracted successfully.")
-
-        return DATA_PATH
-
+            if extracted_path.stat().st_size == 0:
+                raise ValueError("The extracted dataset is empty.")
+            extracted_path.replace(DATA_PATH)
     except Exception as error:
-        DATA_PATH.unlink(missing_ok=True)
-
-        raise RuntimeError(
-            "Unable to download the electricity consumption dataset. "
-            f"Reason: {error}"
-        ) from error
-
-    finally:
-        ZIP_PATH.unlink(missing_ok=True)
-
+        raise RuntimeError(f"Unable to download the electricity consumption dataset. {error}") from error
+    return DATA_PATH
 
 # =========================================================
 # 4. LOAD DATA
@@ -298,7 +260,7 @@ def evaluate_clusters(X_scaled):
 # 8. COMPLETE KDD PIPELINE
 # =========================================================
 
-def run_pipeline(sample_size=50000, selected_k=3):
+def run_pipeline(sample_size=50000, selected_k=3, *, save_outputs=True):
     """
     Execute the complete Knowledge Discovery in Databases
     workflow for electricity consumption clustering.
@@ -358,21 +320,11 @@ def run_pipeline(sample_size=50000, selected_k=3):
     results["PCA1"] = coordinates[:, 0]
     results["PCA2"] = coordinates[:, 1]
 
-    # Step 8: Save processed results.
-    cleaned_data.to_csv(
-        OUTPUT_DIR / "cleaned_data.csv",
-        index=False
-    )
-
-    results.to_csv(
-        OUTPUT_DIR / "clustered_data.csv",
-        index=False
-    )
-
-    evaluation.to_csv(
-        OUTPUT_DIR / "cluster_evaluation.csv",
-        index=False
-    )
+    if save_outputs:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        cleaned_data.to_csv(OUTPUT_DIR / "cleaned_data.csv", index=False)
+        results.to_csv(OUTPUT_DIR / "clustered_data.csv", index=False)
+        evaluation.to_csv(OUTPUT_DIR / "cluster_evaluation.csv", index=False)
 
     print("KDD pipeline completed successfully.")
 
