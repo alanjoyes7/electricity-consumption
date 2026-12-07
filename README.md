@@ -31,3 +31,5 @@ The dashboard estimates silhouette scores from up to 1,500 readings, while the C
 ## Dataset attribution
 
 The bundled sample contains the header and first 50,000 rows of the original file, with no edits to the measurements. The sample is redistributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Georges Hebrail and Alice Berard, [Individual Household Electric Power Consumption](https://doi.org/10.24432/C58K54), UCI Machine Learning Repository.
+
+The hosted demo links to optional accounts. See the [portfolio account setup](https://github.com/alanjoyes7/alanjoyes7#optional-portfolio-accounts) to activate email/password authentication with Firebase Spark. The public demo remains available and does not share or sync its sample data with the account page.

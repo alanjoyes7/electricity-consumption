@@ -36,6 +36,7 @@ def analyze(sample_size, selected_k):
 
 
 st.sidebar.header("Configuration")
+st.sidebar.link_button("Log in or sign up", "https://alanjoyes-portfolio.onrender.com/account/?project=electricity")
 
 sample_size = st.sidebar.selectbox(
     "Number of records",
