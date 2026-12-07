@@ -93,13 +93,13 @@ def ensure_dataset():
 # 4. LOAD DATA
 # =========================================================
 
-def load_data(sample_size=50000):
+def load_data(sample_size=50000, source=None):
     """
     Load electricity consumption records.
     Downloads the dataset automatically if it is missing.
     """
 
-    data_path = ensure_dataset()
+    data_path = source if source is not None else ensure_dataset()
 
     df = pd.read_csv(
         data_path,
@@ -215,7 +215,7 @@ def preprocess_data(data):
 # 7. CLUSTER EVALUATION
 # =========================================================
 
-def evaluate_clusters(X_scaled):
+def evaluate_clusters(X_scaled, silhouette_rows=5000):
     """
     Evaluate K-Means for K values from 2 to 6.
     """
@@ -237,7 +237,7 @@ def evaluate_clusters(X_scaled):
         score = silhouette_score(
             X_scaled,
             labels,
-            sample_size=min(5000, len(X_scaled)),
+            sample_size=min(silhouette_rows, len(X_scaled)),
             random_state=42
         )
 
@@ -260,14 +260,14 @@ def evaluate_clusters(X_scaled):
 # 8. COMPLETE KDD PIPELINE
 # =========================================================
 
-def run_pipeline(sample_size=50000, selected_k=3, *, save_outputs=True):
+def run_pipeline(sample_size=50000, selected_k=3, *, save_outputs=True, source=None, silhouette_rows=5000):
     """
     Execute the complete Knowledge Discovery in Databases
     workflow for electricity consumption clustering.
     """
 
     # Step 1: Data collection and loading.
-    raw_data = load_data(sample_size)
+    raw_data = load_data(sample_size, source)
 
     # Step 2: Data cleaning.
     cleaned_data, cleaning_report = clean_data(raw_data)
@@ -276,7 +276,7 @@ def run_pipeline(sample_size=50000, selected_k=3, *, save_outputs=True):
     _, X_scaled = preprocess_data(cleaned_data)
 
     # Step 4: Evaluate different numbers of clusters.
-    evaluation = evaluate_clusters(X_scaled)
+    evaluation = evaluate_clusters(X_scaled, silhouette_rows)
 
     if selected_k not in evaluation["K"].tolist():
         raise ValueError(
@@ -299,7 +299,7 @@ def run_pipeline(sample_size=50000, selected_k=3, *, save_outputs=True):
         "Silhouette Score": silhouette_score(
             X_scaled,
             labels,
-            sample_size=min(5000, len(X_scaled)),
+            sample_size=min(silhouette_rows, len(X_scaled)),
             random_state=42
         ),
         "Davies-Bouldin Index": davies_bouldin_score(

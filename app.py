@@ -1,10 +1,8 @@
-import os
-
-import matplotlib.pyplot as plt
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from kdd_pipeline import run_pipeline
+SAMPLE_FILE = Path(__file__).resolve().parent / "samples" / "household-first-50000.txt.gz"
 
 
 st.set_page_config(
@@ -26,7 +24,15 @@ st.markdown(
 
 @st.cache_data(max_entries=2, show_spinner=False)
 def analyze(sample_size, selected_k):
-    return run_pipeline(sample_size=sample_size, selected_k=selected_k, save_outputs=False)
+    from kdd_pipeline import run_pipeline
+
+    return run_pipeline(
+        sample_size=sample_size,
+        selected_k=selected_k,
+        save_outputs=False,
+        source=SAMPLE_FILE,
+        silhouette_rows=1500,
+    )
 
 
 st.sidebar.header("Configuration")
@@ -34,7 +40,7 @@ st.sidebar.header("Configuration")
 sample_size = st.sidebar.selectbox(
     "Number of records",
     [10000, 25000, 50000],
-    index=0 if os.getenv("PORT") else 2
+    index=0
 )
 
 selected_k = st.sidebar.selectbox(
@@ -126,41 +132,12 @@ else:
         f"{metrics['Davies-Bouldin Index']:.4f}"
     )
 
-    # Elbow curve.
     st.subheader("Elbow Method")
+    st.line_chart(evaluation, x="K", y="Inertia")
 
-    fig, ax = plt.subplots()
-
-    ax.plot(
-        evaluation["K"],
-        evaluation["Inertia"],
-        marker="o"
-    )
-
-    ax.set_xlabel("Number of Clusters")
-    ax.set_ylabel("Inertia")
-    ax.set_title("Elbow Method")
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-    # Silhouette comparison.
     st.subheader("Silhouette Score Comparison")
-
-    fig, ax = plt.subplots()
-
-    ax.plot(
-        evaluation["K"],
-        evaluation["Silhouette Score"],
-        marker="o"
-    )
-
-    ax.set_xlabel("Number of Clusters")
-    ax.set_ylabel("Silhouette Score")
-    ax.set_title("Clustering Quality")
-
-    st.pyplot(fig)
-    plt.close(fig)
+    st.line_chart(evaluation, x="K", y="Silhouette Score")
+    st.caption("The hosted dashboard estimates silhouette from up to 1,500 readings.")
 
     st.subheader("Evaluation Table")
 
@@ -183,29 +160,10 @@ else:
     # PCA visualization.
     st.header("5. Cluster Visualization")
 
-    fig, ax = plt.subplots()
-
-    for cluster in sorted(results["Cluster"].unique()):
-
-        subset = results[
-            results["Cluster"] == cluster
-        ]
-
-        ax.scatter(
-            subset["PCA1"],
-            subset["PCA2"],
-            s=10,
-            alpha=0.6,
-            label=f"Cluster {cluster}"
-        )
-
-    ax.set_xlabel("Principal Component 1")
-    ax.set_ylabel("Principal Component 2")
-    ax.set_title("K-Means Clusters Using PCA")
-    ax.legend()
-
-    st.pyplot(fig)
-    plt.close(fig)
+    points = results.sample(n=min(3000, len(results)), random_state=42).copy()
+    points["Profile"] = "Cluster " + points["Cluster"].astype(str)
+    st.scatter_chart(points, x="PCA1", y="PCA2", color="Profile")
+    st.caption("The chart shows up to 3,000 readings. Downloads include all retained readings.")
 
     st.caption(
         "PCA explained variance: "
