@@ -397,10 +397,17 @@ def run_pipeline(sample_size=50000, selected_k=3):
 
 if __name__ == "__main__":
 
-    output = run_pipeline(
-        sample_size=50000,
-        selected_k=3
-    )
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Cluster UCI household electricity readings.")
+    parser.add_argument("--sample-size", type=int, default=50000)
+    parser.add_argument("--clusters", type=int, default=3)
+    args = parser.parse_args()
+    if args.sample_size < 10:
+        parser.error("--sample-size must be at least 10")
+    if not 2 <= args.clusters <= 6:
+        parser.error("--clusters must be between 2 and 6")
+    output = run_pipeline(sample_size=args.sample_size, selected_k=args.clusters)
 
     print("\n========== CLEANING REPORT ==========")
     print(output["cleaning_report"])
